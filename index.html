@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>BookLivr — Booking & Livraison Intégrée à Dakar</title>
+    
+    <!-- Google Fonts - Tech Organique Preset -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@300;400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow-x: hidden;
+            background-color: #F2F0E9;
+        }
+        
+        /* Custom noise overlay */
+        .noise-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+            opacity: 0.05;
+            mix-blend-mode: multiply;
+        }
+        
+        /* Magnetic button effect */
+        .magnetic-btn {
+            transition: transform 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+        
+        .magnetic-btn:hover {
+            transform: scale(1.03);
+        }
+        
+        /* Link lift effect */
+        .lift-link {
+            transition: transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+        
+        .lift-link:hover {
+            transform: translateY(-1px);
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #2E4036;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #CC5833;
+            border-radius: 4px;
+        }
+        
+        /* Smooth scrolling */
+        html {
+            scroll-behavior: smooth;
+        }
+        
+        /* Typing cursor */
+        .typing-cursor {
+            animation: blink 1s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+        
+        /* Pulsing dot */
+        .pulsing-dot {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+        
+        /* Card hover effects */
+        .feature-card {
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Booking slot animation */
+        .booking-slot:active {
+            transform: scale(0.95);
+        }
+
+        /* Pricing card styles */
+        .pricing-card {
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+        
+        .pricing-card:hover {
+            transform: translateY(-8px);
+        }
+
+        /* Protocol card sticky container */
+        .protocol-container {
+            position: relative;
+        }
+        
+        .protocol-card {
+            position: sticky;
+            top: 100px;
+        }
+    </style>
+</head>
+<body>
+    <div class="noise-overlay">
+        <svg xmlns="http://www.w3.org/2000/svg">
+            <filter id="noise">
+                <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"/>
+                <feColorMatrix type="matrix" values="1 0 0 0 0, 0 1 0 0 0, 0 0 1 0 0, 0 0 0 0.05 0"/>
+            </filter>
+            <rect width="100%" height="100%" filter="url(#noise)"/>
+        </svg>
+    </div>
+
+    <div id="root"></div>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'moss': '#2E4036',
+                        'clay': '#CC5833',
+                        'cream': '#F2F0E9',
+                        'charcoal': '#1A1A1A',
+                    },
+                    fontFamily: {
+                        'sans': ['Plus Jakarta Sans', 'Outfit', 'sans-serif'],
+                        'serif': ['Cormorant Garamond', 'serif'],
+                        'mono': ['IBM Plex Mono', 'monospace'],
+                    },
+                    borderRadius: {
+                        '3rem': '3rem',
+                        '4rem': '4rem',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // GSAP Registration
+        gsap.registerPlugin(ScrollTrigger);
+
+        // Navbar Component - Sans bouton CTA
+        const Navbar = ({ brandName }) => {
+            const [scrolled, setScrolled] = useState(false);
+
+            useEffect(() => {
+                const handleScroll = () => {
+                    const heroHeight = window.innerHeight;
+                    setScrolled(window.scrollY > heroHeight - 100);
+                };
+                window.addEventListener('scroll', handleScroll);
+                return () => window.removeEventListener('scroll', handleScroll);
+            }, []);
+
+            return (
+                <div className={`fixed top-6 left-1/2 transform -translate-x-1/2 z-50 transition-all duration-500 ${
+                    scrolled ? 'bg-moss/60 backdrop-blur-xl border border-cream/20 shadow-2xl' : 'bg-transparent'
+                } rounded-full px-6 md:px-8 py-3`}>
+                    <div className="flex items-center gap-6 md:gap-12">
+                        <span className={`font-bold text-lg md:text-xl tracking-tight transition-colors ${
+                            scrolled ? 'text-cream' : 'text-cream'
+                        }`}>
+                            {brandName}
+                        </span>
+                        <div className="hidden md:flex gap-8">
+                            {['Fonctionnalités', 'Philosophie', 'Protocole', 'Adhésion'].map((item) => (
+                                <a key={item} href={`#${item.toLowerCase()}`} className={`lift-link text-sm font-medium transition-colors ${
+                                    scrolled ? 'text-cream/80 hover:text-clay' : 'text-cream/80 hover:text-cream'
+                                }`}>
+                                    {item}
+                                </a>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Hero Section - Avec photo de fond
+        const Hero = ({ brandName, objective }) => {
+            const heroRef = useRef(null);
+            const titleRef = useRef(null);
+            const subtitleRef = useRef(null);
+            const ctaRef = useRef(null);
+
+            useEffect(() => {
+                const ctx = gsap.context(() => {
+                    gsap.fromTo(titleRef.current, 
+                        { y: 40, opacity: 0 },
+                        { y: 0, opacity: 1, duration: 1, ease: "power3.out", delay: 0.2 }
+                    );
+                    gsap.fromTo(subtitleRef.current,
+                        { y: 40, opacity: 0 },
+                        { y: 0, opacity: 1, duration: 1, ease: "power3.out", delay: 0.4 }
+                    );
+                    gsap.fromTo(ctaRef.current,
+                        { y: 40, opacity: 0 },
+                        { y: 0, opacity: 1, duration: 1, ease: "power3.out", delay: 0.6 }
+                    );
+                }, heroRef);
+                return () => ctx.revert();
+            }, []);
+
+            return (
+                <div ref={heroRef} className="relative h-screen w-full overflow-hidden">
+                    <div className="absolute inset-0 bg-cover bg-center bg-no-repeat" style={{
+                        backgroundImage: 'url("https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=1920&h=1080&fit=crop")',
+                        filter: 'brightness(0.55)'
+                    }}></div>
+                    <div className="absolute inset-0 bg-gradient-to-t from-moss via-moss/40 to-transparent"></div>
+                    
+                    <div className="relative h-full flex items-end pb-24 md:pb-32 px-6 md:px-12">
+                        <div className="max-w-4xl">
+                            <div ref={titleRef} className="mb-6">
+                                <span className="font-sans font-bold text-3xl md:text-5xl text-cream block tracking-tight">
+                                    {brandName} est la
+                                </span>
+                                <span className="font-serif italic font-bold text-6xl md:text-8xl lg:text-9xl text-clay block mt-2">
+                                    synapse.
+                                </span>
+                            </div>
+                            <div ref={subtitleRef} className="text-cream/90 text-lg md:text-xl max-w-2xl mb-8 leading-relaxed">
+                                {objective}
+                            </div>
+                            <div ref={ctaRef}>
+                                <button className="magnetic-btn bg-clay text-cream px-8 py-4 rounded-2xl font-bold text-lg hover:bg-clay/90 transition-all shadow-2xl">
+                                    Commencer l'essai gratuit
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Feature Card 1 - Booking Orchestrator
+        const BookingOrchestrator = () => {
+            const [currentStep, setCurrentStep] = useState(0);
+            const steps = [
+                { icon: "📅", title: "Réservation instantanée", desc: "Créneaux disponibles en temps réel" },
+                { icon: "🔄", title: "Confirmation automatique", desc: "Synchronisation cross-canal" },
+                { icon: "✅", title: "Rappel intelligent", desc: "Notification 30min avant" }
+            ];
+
+            useEffect(() => {
+                const interval = setInterval(() => {
+                    setCurrentStep((prev) => (prev + 1) % steps.length);
+                }, 3000);
+                return () => clearInterval(interval);
+            }, [steps.length]);
+
+            return (
+                <div className="bg-cream rounded-3rem p-6 shadow-xl feature-card">
+                    <h3 className="font-sans font-bold text-xl mb-2 text-charcoal">Booking Orchestrator</h3>
+                    <p className="text-charcoal/70 text-sm mb-4 font-mono">Réservation fluide</p>
+                    <div className="relative min-h-[180px]">
+                        {steps.map((step, idx) => (
+                            <div
+                                key={idx}
+                                className={`bg-moss/10 rounded-2xl p-4 transition-all duration-500 ${
+                                    idx === currentStep ? 'relative opacity-100 translate-y-0' : 'absolute opacity-0 translate-y-6'
+                                }`}
+                                style={{
+                                    top: 0,
+                                    left: 0,
+                                    right: 0,
+                                    transition: 'all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)'
+                                }}
+                            >
+                                <div className="text-3xl mb-2">{step.icon}</div>
+                                <p className="font-bold text-charcoal mb-1">{step.title}</p>
+                                <p className="font-mono text-xs text-charcoal/60">{step.desc}</p>
+                                <div className="mt-3 h-1 bg-clay/30 rounded-full overflow-hidden">
+                                    <div className="h-full bg-clay rounded-full transition-all duration-1000" style={{ width: idx === currentStep ? '100%' : '0%' }}></div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // Feature Card 2 - Live Sync Telemetry
+        const LiveSyncTelemetry = () => {
+            const [displayText, setDisplayText] = useState('');
+            const messages = [
+                "🔄 Synchronisation booking → livraison",
+                "📍 Geolocalisation coursier: 1.8km",
+                "⏱️ ETA estimée: 22 minutes",
+                "📦 Colis #BLV-2401 assigné",
+                "🎯 Taux de précision: 99.2%"
+            ];
+            const [messageIndex, setMessageIndex] = useState(0);
+            const [charIndex, setCharIndex] = useState(0);
+
+            useEffect(() => {
+                if (charIndex < messages[messageIndex].length) {
+                    const timer = setTimeout(() => {
+                        setDisplayText(prev => prev + messages[messageIndex][charIndex]);
+                        setCharIndex(charIndex + 1);
+                    }, 50);
+                    return () => clearTimeout(timer);
+                } else {
+                    const timer = setTimeout(() => {
+                        setDisplayText('');
+                        setCharIndex(0);
+                        setMessageIndex((prev) => (prev + 1) % messages.length);
+                    }, 2000);
+                    return () => clearTimeout(timer);
+                }
+            }, [charIndex, messageIndex, messages]);
+
+            return (
+                <div className="bg-cream rounded-3rem p-6 shadow-xl feature-card">
+                    <div className="flex items-center justify-between mb-4">
+                        <h3 className="font-sans font-bold text-xl text-charcoal">Sync Live</h3>
+                        <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 bg-clay rounded-full pulsing-dot"></div>
+                            <span className="font-mono text-xs text-charcoal/60">Flux Booking → Livraison</span>
+                        </div>
+                    </div>
+                    <div className="bg-moss/5 rounded-2xl p-4 font-mono text-sm text-charcoal min-h-[120px]">
+                        🔗 {displayText}
+                        <span className="typing-cursor text-clay">|</span>
+                    </div>
+                </div>
+            );
+        };
+
+        // Feature Card 3 - Smart Scheduler
+        const SmartScheduler = () => {
+            const [selectedDate, setSelectedDate] = useState(null);
+            const [selectedTime, setSelectedTime] = useState(null);
+            const [confirmed, setConfirmed] = useState(false);
+            
+            const dates = Array.from({ length: 7 }, (_, i) => {
+                const date = new Date();
+                date.setDate(date.getDate() + i);
+                return date;
+            });
+
+            const timeSlots = ['9h00', '11h00', '14h00', '16h00', '18h00', '20h00'];
+
+            const handleConfirm = () => {
+                if (selectedDate !== null && selectedTime !== null) {
+                    setConfirmed(true);
+                    setTimeout(() => setConfirmed(false), 2000);
+                }
+            };
+
+            return (
+                <div className="bg-cream rounded-3rem p-6 shadow-xl feature-card">
+                    <h3 className="font-sans font-bold text-xl mb-2 text-charcoal">Smart Scheduler</h3>
+                    <p className="text-charcoal/70 text-sm mb-4 font-mono">Planification intelligente</p>
+                    
+                    <div className="mb-4">
+                        <div className="text-xs font-mono text-charcoal/60 mb-2">📅 Sélectionnez la date</div>
+                        <div className="grid grid-cols-7 gap-1">
+                            {dates.map((date, idx) => (
+                                <button
+                                    key={idx}
+                                    onClick={() => { setSelectedDate(idx); setConfirmed(false); }}
+                                    className={`booking-slot text-center p-2 rounded-xl text-xs transition-all ${
+                                        selectedDate === idx ? 'bg-clay text-cream scale-105' : 'bg-moss/10 text-charcoal hover:bg-moss/20'
+                                    }`}
+                                >
+                                    <div className="font-bold">{date.getDate()}</div>
+                                    <div className="text-[10px]">{date.toLocaleDateString('fr', { weekday: 'short' })}</div>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="mb-4">
+                        <div className="text-xs font-mono text-charcoal/60 mb-2">⏰ Sélectionnez l'horaire</div>
+                        <div className="grid grid-cols-3 gap-2">
+                            {timeSlots.map((time, idx) => (
+                                <button
+                                    key={idx}
+                                    onClick={() => { setSelectedTime(idx); setConfirmed(false); }}
+                                    className={`booking-slot p-2 rounded-xl text-xs transition-all ${
+                                        selectedTime === idx ? 'bg-clay text-cream scale-105' : 'bg-moss/10 text-charcoal hover:bg-moss/20'
+                                    }`}
+                                >
+                                    {time}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {confirmed && (
+                        <div className="mb-3 text-center text-xs font-mono text-green-600 animate-pulse">
+                            ✓ Créneau confirmé - Livraison programmée
+                        </div>
+                    )}
+
+                    <button 
+                        onClick={handleConfirm}
+                        className="w-full bg-moss text-cream py-2 rounded-xl font-mono text-sm hover:bg-moss/90 transition-colors transform active:scale-95"
+                    >
+                        Confirmer le créneau
+                    </button>
+                </div>
+            );
+        };
+
+        // Features Section
+        const Features = () => {
+            const sectionRef = useRef(null);
+            const cardsRef = useRef([]);
+
+            useEffect(() => {
+                const ctx = gsap.context(() => {
+                    gsap.fromTo(cardsRef.current,
+                        { y: 60, opacity: 0 },
+                        {
+                            y: 0,
+                            opacity: 1,
+                            duration: 0.8,
+                            stagger: 0.15,
+                            ease: "power3.out",
+                            scrollTrigger: {
+                                trigger: sectionRef.current,
+                                start: "top 80%",
+                            }
+                        }
+                    );
+                }, sectionRef);
+                return () => ctx.revert();
+            }, []);
+
+            return (
+                <section id="fonctionnalités" ref={sectionRef} className="py-24 px-6 md:px-12 bg-cream">
+                    <div className="max-w-7xl mx-auto">
+                        <h2 className="font-serif italic text-4xl md:text-6xl text-moss mb-16 text-center">
+                            Artefacts fonctionnels
+                        </h2>
+                        <div className="grid md:grid-cols-3 gap-8">
+                            <div ref={el => cardsRef.current[0] = el}>
+                                <BookingOrchestrator />
+                            </div>
+                            <div ref={el => cardsRef.current[1] = el}>
+                                <LiveSyncTelemetry />
+                            </div>
+                            <div ref={el => cardsRef.current[2] = el}>
+                                <SmartScheduler />
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            );
+        };
+
+        // Philosophy Section
+        const Philosophy = () => {
+            const sectionRef = useRef(null);
+            const textRef = useRef(null);
+
+            useEffect(() => {
+                const ctx = gsap.context(() => {
+                    const spans = textRef.current?.querySelectorAll('.word');
+                    if (spans) {
+                        gsap.fromTo(spans,
+                            { y: 40, opacity: 0 },
+                            {
+                                y: 0,
+                                opacity: 1,
+                                duration: 0.6,
+                                stagger: 0.05,
+                                ease: "power3.out",
+                                scrollTrigger: {
+                                    trigger: sectionRef.current,
+                                    start: "top 70%",
+                                }
+                            }
+                        );
+                    }
+                }, sectionRef);
+                return () => ctx.revert();
+            }, []);
+
+            const text1 = "La plupart des plateformes séparent booking et livraison : deux expériences déconnectées.";
+            const text2 = "Nous fusionnons : booking + livraison en une seule synapse opérationnelle.";
+
+            return (
+                <section id="philosophie" ref={sectionRef} className="relative py-32 px-6 md:px-12 bg-moss overflow-hidden">
+                    <div className="absolute inset-0 opacity-10" style={{
+                        backgroundImage: 'url("https://images.unsplash.com/photo-1516110833967-0b5716ca1387?w=1920&h=1080&fit=crop")',
+                        backgroundSize: 'cover',
+                        backgroundAttachment: 'fixed'
+                    }}></div>
+                    <div className="relative max-w-6xl mx-auto text-center">
+                        <div ref={textRef}>
+                            <p className="text-cream/60 text-xl md:text-2xl mb-8 font-sans leading-relaxed">
+                                {text1.split(' ').map((word, i) => (
+                                    <span key={i} className="word inline-block mr-2">{word}</span>
+                                ))}
+                            </p>
+                            <p className="font-serif italic text-4xl md:text-6xl lg:text-7xl text-cream leading-tight">
+                                {text2.split(' ').map((word, i) => (
+                                    <span key={i} className="word inline-block mr-2">
+                                        {word === 'booking' || word === 'livraison' ? (
+                                            <span className="text-clay">{word}</span>
+                                        ) : word}
+                                    </span>
+                                ))}
+                            </p>
+                        </div>
+                    </div>
+                </section>
+            );
+        };
+
+        // Protocol Stack Cards - Version corrigée avec empilement fonctionnel
+        const ProtocolStack = () => {
+            const sectionRef = useRef(null);
+            const containerRef = useRef(null);
+            
+            const steps = [
+                { 
+                    number: "01", 
+                    title: "Booking unifié", 
+                    desc: "Réservation cross-canal avec synchronisation instantanée entre commande et livraison",
+                    icon: "📋"
+                },
+                { 
+                    number: "02", 
+                    title: "Routing adaptatif", 
+                    desc: "Algorithmes prédictifs pour optimiser trajet et ETA en temps réel",
+                    icon: "🗺️"
+                },
+                { 
+                    number: "03", 
+                    title: "Delivery confirmée", 
+                    desc: "Validation biométrique et feedback client pour une traçabilité absolue",
+                    icon: "✅"
+                }
+            ];
+
+            useEffect(() => {
+                const ctx = gsap.context(() => {
+                    // Animation d'entrée pour chaque carte
+                    gsap.fromTo('.protocol-card-item', 
+                        { y: 100, opacity: 0, scale: 0.95 },
+                        {
+                            y: 0,
+                            opacity: 1,
+                            scale: 1,
+                            duration: 0.8,
+                            stagger: 0.2,
+                            ease: "power3.out",
+                            scrollTrigger: {
+                                trigger: sectionRef.current,
+                                start: "top 70%",
+                            }
+                        }
+                    );
+                }, sectionRef);
+                return () => ctx.revert();
+            }, []);
+
+            return (
+                <section id="protocole" ref={sectionRef} className="py-24 px-6 md:px-12 bg-charcoal">
+                    <div className="max-w-6xl mx-auto">
+                        <h2 className="font-serif italic text-4xl md:text-6xl text-cream mb-6 text-center">
+                            Protocole opérationnel
+                        </h2>
+                        <p className="text-center text-cream/50 mb-16 font-mono text-sm">
+                            Trois étapes clés pour une expérience sans friction
+                        </p>
+                        <div ref={containerRef} className="space-y-12">
+                            {steps.map((step, idx) => (
+                                <div
+                                    key={idx}
+                                    className="protocol-card-item bg-moss/40 backdrop-blur rounded-3rem p-8 md:p-12 border border-cream/20 hover:border-clay/50 transition-all duration-500"
+                                >
+                                    <div className="flex flex-col md:flex-row gap-8 items-start">
+                                        <div className="flex-shrink-0">
+                                            <div className="w-24 h-24 bg-clay/20 rounded-3rem flex items-center justify-center mb-4 md:mb-0">
+                                                <span className="text-4xl">{step.icon}</span>
+                                            </div>
+                                            <span className="font-mono text-clay text-2xl font-bold block text-center md:text-left mt-2">
+                                                {step.number}
+                                            </span>
+                                        </div>
+                                        <div className="flex-1">
+                                            <h3 className="font-sans font-bold text-3xl md:text-4xl text-cream mb-4">
+                                                {step.title}
+                                            </h3>
+                                            <p className="text-cream/70 text-lg md:text-xl leading-relaxed">
+                                                {step.desc}
+                                            </p>
+                                            {/* Animation SVG sous chaque carte */}
+                                            <div className="mt-8">
+                                                <svg className="w-full h-16" viewBox="0 0 800 60">
+                                                    <defs>
+                                                        <linearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                                            <stop offset="0%" style={{stopColor: '#CC5833', stopOpacity: 0.1}} />
+                                                            <stop offset="50%" style={{stopColor: '#CC5833', stopOpacity: 1}} />
+                                                            <stop offset="100%" style={{stopColor: '#CC5833', stopOpacity: 0.1}} />
+                                                        </linearGradient>
+                                                    </defs>
+                                                    <path d="M0,30 Q200,10 400,30 T800,30" stroke="url(#lineGradient)" fill="none" strokeWidth="2" strokeDasharray="1000" strokeDashoffset="1000">
+                                                        <animate attributeName="stroke-dashoffset" from="1000" to="0" dur="3s" repeatCount="indefinite" />
+                                                    </path>
+                                                    <circle cx="400" cy="30" r="4" fill="#CC5833">
+                                                        <animate attributeName="r" values="4;6;4" dur="1.5s" repeatCount="indefinite" />
+                                                        <animate attributeName="opacity" values="1;0.5;1" dur="1.5s" repeatCount="indefinite" />
+                                                    </circle>
+                                                </svg>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            );
+        };
+
+        // Pricing Section - Correction complète des trois cartes
+        const Pricing = () => {
+            const sectionRef = useRef(null);
+            const cardsRef = useRef([]);
+
+            useEffect(() => {
+                const ctx = gsap.context(() => {
+                    gsap.fromTo(cardsRef.current,
+                        { y: 50, opacity: 0 },
+                        {
+                            y: 0,
+                            opacity: 1,
+                            duration: 0.8,
+                            stagger: 0.1,
+                            ease: "power3.out",
+                            scrollTrigger: {
+                                trigger: sectionRef.current,
+                                start: "top 80%",
+                            }
+                        }
+                    );
+                }, sectionRef);
+                return () => ctx.revert();
+            }, []);
+
+            const plans = [
+                {
+                    name: "Essentiel",
+                    desc: "Booking standard",
+                    price: "Gratuit",
+                    features: ["5 réservations/mois", "Support standard", "Suivi basique", "Notification email"],
+                    buttonText: "Commencer",
+                    popular: false,
+                    bgColor: "bg-white",
+                    textColor: "text-charcoal"
+                },
+                {
+                    name: "Performance",
+                    desc: "Booking + Livraison prioritaire",
+                    price: "15 000 FCFA",
+                    features: ["Réservations illimitées", "Livraison 2h garantie", "Support prioritaire 24/7", "Tracking temps réel", "Assurance incluse"],
+                    buttonText: "Choisir Performance",
+                    popular: true,
+                    bgColor: "bg-moss",
+                    textColor: "text-cream"
+                },
+                {
+                    name: "Entreprise",
+                    desc: "Solution sur mesure",
+                    price: "Sur devis",
+                    features: ["API dédiée", "SLA personnalisé", "Account manager", "Intégration ERP", "Formation équipe"],
+                    buttonText: "Contacter",
+                    popular: false,
+                    bgColor: "bg-white",
+                    textColor: "text-charcoal"
+                }
+            ];
+
+            return (
+                <section id="adhésion" ref={sectionRef} className="py-24 px-6 md:px-12 bg-cream">
+                    <div className="max-w-7xl mx-auto">
+                        <h2 className="font-serif italic text-4xl md:text-6xl text-moss mb-6 text-center">
+                            Programme d'adhésion
+                        </h2>
+                        <p className="text-center text-charcoal/60 mb-16 font-mono text-sm">
+                            Choisissez la formule adaptée à votre activité
+                        </p>
+                        <div className="grid md:grid-cols-3 gap-8 items-stretch">
+                            {plans.map((plan, idx) => (
+                                <div
+                                    key={idx}
+                                    ref={el => cardsRef.current[idx] = el}
+                                    className={`${plan.bgColor} rounded-3rem p-8 shadow-xl pricing-card relative flex flex-col h-full ${
+                                        plan.popular ? 'border-2 border-clay transform md:scale-105 z-10' : 'border border-moss/10'
+                                    }`}
+                                >
+                                    {plan.popular && (
+                                        <div className="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-clay text-cream px-4 py-1 rounded-full text-xs font-mono whitespace-nowrap">
+                                            RECOMMANDÉ
+                                        </div>
+                                    )}
+                                    <div className="flex-1">
+                                        <h3 className={`font-sans font-bold text-2xl mb-2 ${plan.textColor}`}>
+                                            {plan.name}
+                                        </h3>
+                                        <p className={`${plan.textColor}/60 text-sm mb-4 font-mono`}>
+                                            {plan.desc}
+                                        </p>
+                                        <div className={`text-4xl font-bold text-clay mb-6`}>
+                                            {plan.price}
+                                        </div>
+                                        <ul className="space-y-3 mb-8">
+                                            {plan.features.map((feature, fIdx) => (
+                                                <li key={fIdx} className={`${plan.textColor}/70 text-sm flex items-center gap-2`}>
+                                                    <span className="text-clay">✓</span> {feature}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                    <button className={`w-full py-3 rounded-xl font-semibold transition-all magnetic-btn ${
+                                        plan.popular 
+                                            ? 'bg-clay text-cream hover:bg-clay/90' 
+                                            : `border-2 border-moss ${plan.textColor === 'text-charcoal' ? 'text-moss hover:bg-moss hover:text-cream' : 'text-cream border-cream/30 hover:bg-cream/10'}`
+                                    }`}>
+                                        {plan.buttonText}
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            );
+        };
+
+        // Footer
+        const Footer = () => {
+            return (
+                <footer className="bg-charcoal rounded-t-4rem px-6 md:px-12 py-12">
+                    <div className="max-w-6xl mx-auto">
+                        <div className="grid md:grid-cols-4 gap-8 mb-8">
+                            <div>
+                                <h3 className="font-sans font-bold text-2xl text-cream mb-2">BookLivr</h3>
+                                <p className="text-cream/60 text-sm">Booking & Livraison intégrée à Dakar</p>
+                            </div>
+                            <div>
+                                <h4 className="font-mono text-clay text-sm mb-3">Navigation</h4>
+                                <ul className="space-y-2">
+                                    {['Fonctionnalités', 'Philosophie', 'Protocole', 'Adhésion'].map(item => (
+                                        <li key={item}><a href={`#${item.toLowerCase()}`} className="text-cream/60 hover:text-cream text-sm transition-colors">{item}</a></li>
+                                    ))}
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 className="font-mono text-clay text-sm mb-3">Légal</h4>
+                                <ul className="space-y-2">
+                                    <li><a href="#" className="text-cream/60 hover:text-cream text-sm transition-colors">Conditions d'utilisation</a></li>
+                                    <li><a href="#" className="text-cream/60 hover:text-cream text-sm transition-colors">Politique de confidentialité</a></li>
+                                    <li><a href="#" className="text-cream/60 hover:text-cream text-sm transition-colors">CGV Booking & Livraison</a></li>
+                                </ul>
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-2 mb-2">
+                                    <div className="w-2 h-2 bg-green-500 rounded-full pulsing-dot"></div>
+                                    <span className="font-mono text-xs text-cream/60">Système Opérationnel</span>
+                                </div>
+                                <p className="text-cream/40 text-xs mt-4">© 2024 BookLivr — Tous droits réservés</p>
+                                <p className="text-cream/30 text-[10px] mt-2">Plateforme de booking et livraison intégrée</p>
+                            </div>
+                        </div>
+                    </div>
+                </footer>
+            );
+        };
+
+        // Main App
+        const App = () => {
+            const brandName = "BookLivr";
+            const objective = "Plateforme intégrée de booking et livraison rapide de colis en 2 heures à Dakar";
+
+            return (
+                <div className="font-sans">
+                    <Navbar brandName={brandName} />
+                    <Hero brandName={brandName} objective={objective} />
+                    <Features />
+                    <Philosophy />
+                    <ProtocolStack />
+                    <Pricing />
+                    <Footer />
+                </div>
+            );
+        };
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.development.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.development.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+</body>
+</html>
